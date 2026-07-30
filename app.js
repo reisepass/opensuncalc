@@ -1,19 +1,19 @@
 /**
- * app.js - openSunCalc Application Logic
+ * app.js - openSunCalc Minimal Application Logic
  * 
- * Interactive map, solar direction ray drawing, URL hash state sync,
- * search autocomplete, time scrubbing, and responsive UI.
+ * Interactive map, labeled solar direction rays, URL hash state sync,
+ * search autocomplete, time scrubbing, and ultra-minimal mobile UI.
  */
 
 import sunCalc from './core/sun.js';
 
 // STATE MANAGEMENT
 const state = {
-  lat: 51.5074,
-  lng: -0.1278,
+  lat: 52.5174,
+  lng: 13.3951,
   zoom: 13,
-  date: new Date(), // Selected date
-  currentMinute: new Date().getHours() * 60 + new Date().getMinutes(), // Selected minute (0..1439)
+  date: new Date(),
+  currentMinute: new Date().getHours() * 60 + new Date().getMinutes(),
   basemapIndex: 0,
   basemaps: []
 };
@@ -24,12 +24,14 @@ const mapEl = $('map');
 const searchInput = $('search-input');
 const searchResults = $('search-results');
 const btnGps = $('btn-gps');
-const btnBasemap = $('btn-basemap');
 const btnToday = $('btn-today');
+const btnToggleDetails = $('btn-toggle-details');
+const expandedPanel = $('expanded-panel');
+
 const timeScrubber = $('time-scrubber');
 const datePicker = $('date-picker');
 
-const heroTitle = $('hero-title');
+const heroBadge = $('hero-badge');
 const heroTime = $('hero-time');
 const heroSub = $('hero-sub');
 const heroBearing = $('hero-bearing');
@@ -37,9 +39,9 @@ const heroDirection = $('hero-direction');
 const scrubberCurrentTime = $('scrubber-current-time');
 
 let map, marker, tileLayer;
-let raySunset, raySunrise, rayCurrentSun, solsticePolygon, solsticeLineSummer, solsticeLineWinter;
+let raySunset, raySunrise, rayCurrentSun, solsticePolygon;
 
-// HELPER: Convert compass bearing to cardinal direction name (N, NE, E, SE, S, SW, W, NW)
+// HELPER: Convert compass bearing to cardinal direction name
 function bearingToCardinal(bearing) {
   const directions = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
   const index = Math.round(bearing / 22.5) % 16;
@@ -47,8 +49,8 @@ function bearingToCardinal(bearing) {
 }
 
 // HELPER: Destination point given start lat, lng, bearing (deg), and distance (km)
-function destinationPoint(lat, lng, bearing, distanceKm = 30) {
-  const R = 6371; // Earth radius in km
+function destinationPoint(lat, lng, bearing, distanceKm = 15) {
+  const R = 6371;
   const rad = d => (d * Math.PI) / 180;
   const deg = r => (r * 180) / Math.PI;
 
@@ -69,47 +71,41 @@ function destinationPoint(lat, lng, bearing, distanceKm = 30) {
 // INITIALIZE BASEMAPS & LEAFLET MAP
 async function initMap() {
   try {
-    const res = await fetch('./basemaps.json?v=2');
+    const res = await fetch('./basemaps.json?v=3');
     const data = await res.json();
     state.basemaps = data.sources;
   } catch (err) {
-    console.warn('Could not load basemaps.json, using fallback', err);
     state.basemaps = [{
       id: 'carto-positron',
       name: 'Carto Positron',
       url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
       subdomains: 'abcd',
-      attribution: '&copy; CARTO &copy; OpenStreetMap contributors',
-      maxZoom: 19
+      attribution: '&copy; CARTO &copy; OpenStreetMap'
     }];
   }
 
-  // Parse initial state from hash if present
   parseHash();
 
-  // Create Leaflet Map
   map = L.map(mapEl, {
     zoomControl: false,
     attributionControl: false
   }).setView([state.lat, state.lng], state.zoom);
 
-  // Load Tile Layer
   setBasemap(state.basemapIndex);
 
-  // Create Draggable Marker
   const customIcon = L.divIcon({
     className: 'custom-pin',
     html: `<div style="
-      width: 22px; 
-      height: 22px; 
+      width: 20px; 
+      height: 20px; 
       background: #f97316; 
       border: 3px solid #ffffff; 
       border-radius: 50%; 
-      box-shadow: 0 0 15px rgba(249,115,22,0.8);
+      box-shadow: 0 0 12px rgba(249,115,22,0.9);
       cursor: grab;
     "></div>`,
-    iconSize: [22, 22],
-    iconAnchor: [11, 11]
+    iconSize: [20, 20],
+    iconAnchor: [10, 10]
   });
 
   marker = L.marker([state.lat, state.lng], {
@@ -124,9 +120,7 @@ async function initMap() {
     updateCalculations();
   });
 
-  marker.on('dragend', () => {
-    syncHash();
-  });
+  marker.on('dragend', () => syncHash());
 
   map.on('click', e => {
     state.lat = e.latlng.lat;
@@ -141,12 +135,10 @@ async function initMap() {
     syncHash();
   });
 
-  // Init UI controls & calculations
   initControls();
   updateCalculations();
 }
 
-// SWITCH BASEMAP
 function setBasemap(index) {
   if (!state.basemaps.length) return;
   state.basemapIndex = index % state.basemaps.length;
@@ -160,37 +152,22 @@ function setBasemap(index) {
     r: ''
   };
 
-  if (cfg.subdomains) {
-    options.subdomains = cfg.subdomains;
-  }
+  if (cfg.subdomains) options.subdomains = cfg.subdomains;
 
   tileLayer = L.tileLayer(cfg.url, options).addTo(map);
-
-  tileLayer.on('tileerror', () => {
-    console.warn('Tile load error on source:', cfg.id);
-  });
 }
 
-// MAIN UPDATE & DRAWING LOGIC
+// MAIN CALCULATIONS & LABELED RAYS
 function updateCalculations() {
   const activeDate = new Date(state.date);
   const hours = Math.floor(state.currentMinute / 60);
   const mins = state.currentMinute % 60;
   activeDate.setHours(hours, mins, 0, 0);
 
-  // 1. Calculate Solar Times for the selected date
   const times = sunCalc.sunTimes({ lat: state.lat, lng: state.lng, date: state.date });
-  
-  // 2. Calculate Sun Position at current scrubber time
   const currentSun = sunCalc.sunAt({ lat: state.lat, lng: state.lng, date: activeDate });
-
-  // 3. Calculate Shadow
-  const shadowInfo = sunCalc.shadow({ lat: state.lat, lng: state.lng, date: activeDate, height: 1 });
-
-  // 4. Calculate Solstice Envelope
   const yearEnv = sunCalc.yearEnvelope({ lat: state.lat, lng: state.lng, year: activeDate.getFullYear() });
 
-  // UPDATE HERO READOUT
   const pad = n => String(n).padStart(2, '0');
   const formatTime = d => d ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : 'N/A';
 
@@ -199,7 +176,7 @@ function updateCalculations() {
   scrubberCurrentTime.textContent = currentTimeStr;
 
   if (times.sunset) {
-    heroTitle.textContent = `SUNSET TODAY (${activeDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })})`;
+    heroBadge.textContent = `🌅 SUNSET TODAY`;
     heroTime.textContent = sunsetTimeStr;
     const diffMs = times.sunset.getTime() - activeDate.getTime();
     const diffMins = Math.round(diffMs / 60000);
@@ -208,70 +185,43 @@ function updateCalculations() {
       const h = Math.floor(diffMins / 60);
       const m = diffMins % 60;
       heroSub.textContent = `In ${h > 0 ? h + 'h ' : ''}${m}m • Sun ${currentSun.altitude.toFixed(1)}°`;
-    } else if (diffMins > -60) {
-      heroSub.textContent = `Sunset recent • Sun ${currentSun.altitude.toFixed(1)}°`;
     } else {
-      heroSub.textContent = `After sunset • Sun ${currentSun.altitude.toFixed(1)}°`;
+      heroSub.textContent = `Sun altitude ${currentSun.altitude.toFixed(1)}°`;
     }
 
     const setBearing = Math.round(times.sunsetBearing || 0);
     heroBearing.textContent = `${setBearing}°`;
-    heroDirection.textContent = `LOOK ${bearingToCardinal(setBearing)}`;
+    heroDirection.textContent = bearingToCardinal(setBearing);
   } else {
-    heroTitle.textContent = 'POLAR DAY / NIGHT';
+    heroBadge.textContent = 'POLAR DAY/NIGHT';
     heroTime.textContent = times.polarState === 'alwaysUp' ? '24h Sun' : '24h Night';
     heroSub.textContent = `Sun ${currentSun.altitude.toFixed(1)}°`;
     heroBearing.textContent = `${Math.round(currentSun.bearing)}°`;
     heroDirection.textContent = bearingToCardinal(currentSun.bearing);
   }
 
-  // UPDATE METRICS GRID
   $('val-sunrise').textContent = formatTime(times.sunrise);
-  $('val-sunrise-bearing').textContent = times.sunriseBearing ? `${Math.round(times.sunriseBearing)}° (${bearingToCardinal(times.sunriseBearing)})` : 'N/A';
-
   $('val-noon').textContent = formatTime(times.solarNoon);
-  const noonSun = times.solarNoon ? sunCalc.sunAt({ lat: state.lat, lng: state.lng, date: times.solarNoon }) : null;
-  $('val-noon-alt').textContent = noonSun ? `Alt: ${noonSun.altitude.toFixed(1)}°` : '--°';
-
   $('val-sunset').textContent = formatTime(times.sunset);
-  $('val-sunset-bearing').textContent = times.sunsetBearing ? `${Math.round(times.sunsetBearing)}° (${bearingToCardinal(times.sunsetBearing)})` : 'N/A';
 
-  $('val-golden').textContent = formatTime(times.goldenHourStart);
-
-  if (times.sunrise && times.sunset) {
-    const dayMins = Math.round((times.sunset - times.sunrise) / 60000);
-    $('val-daylight').textContent = `${Math.floor(dayMins / 60)}h ${dayMins % 60}m`;
-  } else {
-    $('val-daylight').textContent = times.polarState === 'alwaysUp' ? '24h 00m' : '0h 00m';
-  }
-
-  if (shadowInfo.isNight) {
-    $('val-shadow').textContent = 'Night';
-    $('val-shadow-dir').textContent = 'No shadow';
-  } else {
-    const sLen = shadowInfo.shadowLength;
-    $('val-shadow').textContent = sLen > 100 ? '> 100 m' : `${sLen.toFixed(2)} m`;
-    $('val-shadow-dir').textContent = `Dir: ${Math.round(shadowInfo.shadowBearing)}°`;
-  }
-
-  // DRAW MAP RAYS
-  drawMapRays(times, currentSun, yearEnv);
+  drawMapRays(times, currentSun, yearEnv, activeDate);
 }
 
-// DRAW SUN RAYS ON LEAFLET MAP
-function drawMapRays(times, currentSun, yearEnv) {
+// DRAW RAYS WITH ON-MAP TEXT LABELS PROXIMATE TO PIN
+function drawMapRays(times, currentSun, yearEnv, activeDate) {
   const origin = [state.lat, state.lng];
-  const rayLengthKm = 40;
+  const rayLengthKm = 25;
+  const labelDistKm = 1.8; // Position label close to pin so it is always on screen
 
-  // Clear previous layers
   if (raySunset) map.removeLayer(raySunset);
   if (raySunrise) map.removeLayer(raySunrise);
   if (rayCurrentSun) map.removeLayer(rayCurrentSun);
   if (solsticePolygon) map.removeLayer(solsticePolygon);
-  if (solsticeLineSummer) map.removeLayer(solsticeLineSummer);
-  if (solsticeLineWinter) map.removeLayer(solsticeLineWinter);
 
-  // 1. Solstice Envelope (Summer & Winter Sunset Range)
+  const pad = n => String(n).padStart(2, '0');
+  const formatTime = d => d ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : 'N/A';
+
+  // 1. Solstice Sector
   if (yearEnv.summerSolstice.sunsetBearing && yearEnv.winterSolstice.sunsetBearing) {
     const ptSummer = destinationPoint(state.lat, state.lng, yearEnv.summerSolstice.sunsetBearing, rayLengthKm);
     const ptWinter = destinationPoint(state.lat, state.lng, yearEnv.winterSolstice.sunsetBearing, rayLengthKm);
@@ -281,59 +231,66 @@ function drawMapRays(times, currentSun, yearEnv) {
       fillColor: '#f97316',
       fillOpacity: 0.08
     }).addTo(map);
-
-    solsticeLineSummer = L.polyline([origin, ptSummer], {
-      color: 'rgba(255,255,255,0.25)',
-      weight: 1,
-      dashArray: '4, 4'
-    }).addTo(map);
-
-    solsticeLineWinter = L.polyline([origin, ptWinter], {
-      color: 'rgba(255,255,255,0.25)',
-      weight: 1,
-      dashArray: '4, 4'
-    }).addTo(map);
   }
 
-  // 2. Sunrise Ray
+  const createLabelMarker = (latlng, text, colorClass) => {
+    const icon = L.divIcon({
+      className: `map-line-label ${colorClass}`,
+      html: `<div>${text}</div>`,
+      iconSize: null
+    });
+    return L.marker(latlng, { icon, interactive: false });
+  };
+
+  // 2. Sunrise Ray & Label
   if (times.sunriseBearing !== null) {
     const ptRise = destinationPoint(state.lat, state.lng, times.sunriseBearing, rayLengthKm);
-    raySunrise = L.polyline([origin, ptRise], {
-      color: '#f59e0b',
-      weight: 3.5,
-      opacity: 0.85
-    }).addTo(map);
+    const ptRiseLabel = destinationPoint(state.lat, state.lng, times.sunriseBearing, labelDistKm);
+    const riseStr = formatTime(times.sunrise);
+    const riseBearing = Math.round(times.sunriseBearing);
+
+    raySunrise = L.layerGroup([
+      L.polyline([origin, ptRise], { color: '#f59e0b', weight: 3.5, opacity: 0.95 }),
+      createLabelMarker(ptRiseLabel, `🌅 Sunrise ${riseStr} (${riseBearing}° ${bearingToCardinal(riseBearing)})`, 'sunrise')
+    ]).addTo(map);
   }
 
-  // 3. Sunset Ray
+  // 3. Sunset Ray & Label
   if (times.sunsetBearing !== null) {
     const ptSet = destinationPoint(state.lat, state.lng, times.sunsetBearing, rayLengthKm);
-    raySunset = L.polyline([origin, ptSet], {
-      color: '#f97316',
-      weight: 4,
-      opacity: 0.95
-    }).addTo(map);
+    const ptSetLabel = destinationPoint(state.lat, state.lng, times.sunsetBearing, labelDistKm);
+    const setStr = formatTime(times.sunset);
+    const setBearing = Math.round(times.sunsetBearing);
+
+    raySunset = L.layerGroup([
+      L.polyline([origin, ptSet], { color: '#f97316', weight: 4, opacity: 0.95 }),
+      createLabelMarker(ptSetLabel, `🌅 Sunset ${setStr} (${setBearing}° ${bearingToCardinal(setBearing)})`, 'sunset')
+    ]).addTo(map);
   }
 
-  // 4. Current Sun Direction Ray
+  // 4. Current Sun Direction Ray & Label
   const ptCurrent = destinationPoint(state.lat, state.lng, currentSun.bearing, rayLengthKm);
-  rayCurrentSun = L.polyline([origin, ptCurrent], {
-    color: '#fbbf24',
-    weight: 3,
-    dashArray: '6, 6',
-    opacity: 0.9
-  }).addTo(map);
+  const ptCurrentLabel = destinationPoint(state.lat, state.lng, currentSun.bearing, labelDistKm * 1.5);
+  const curBearing = Math.round(currentSun.bearing);
+  const curTimeStr = `${pad(activeDate.getHours())}:${pad(activeDate.getMinutes())}`;
+
+  rayCurrentSun = L.layerGroup([
+    L.polyline([origin, ptCurrent], { color: '#fbbf24', weight: 3, dashArray: '6, 6', opacity: 0.95 }),
+    createLabelMarker(ptCurrentLabel, `☀️ Sun ${curTimeStr} (${curBearing}° ${bearingToCardinal(curBearing)})`, 'current')
+  ]).addTo(map);
 }
 
 // UI CONTROLS & EVENT LISTENERS
 function initControls() {
-  // Scrubber input
+  btnToggleDetails.addEventListener('click', () => {
+    expandedPanel.classList.toggle('active');
+  });
+
   timeScrubber.addEventListener('input', e => {
     state.currentMinute = parseInt(e.target.value, 10);
     updateCalculations();
   });
 
-  // Date picker
   const formatDateVal = d => d.toISOString().split('T')[0];
   datePicker.value = formatDateVal(state.date);
 
@@ -346,7 +303,6 @@ function initControls() {
     }
   });
 
-  // Date Chips
   $('chip-today').addEventListener('click', () => {
     state.date = new Date();
     state.currentMinute = state.date.getHours() * 60 + state.date.getMinutes();
@@ -383,14 +339,13 @@ function initControls() {
     syncHash();
   });
 
-  // GPS Button
   btnGps.addEventListener('click', () => {
     if ('geolocation' in navigator) {
       navigator.geolocation.getCurrentPosition(
         pos => {
           state.lat = pos.coords.latitude;
           state.lng = pos.coords.longitude;
-          map.flyTo([state.lat, state.lng], 14);
+          map.flyTo([state.lat, state.lng], 13);
           marker.setLatLng([state.lat, state.lng]);
           updateCalculations();
           syncHash();
@@ -401,17 +356,10 @@ function initControls() {
     }
   });
 
-  // Basemap Cycle Button
-  btnBasemap.addEventListener('click', () => {
-    setBasemap(state.basemapIndex + 1);
-  });
-
-  // Today Reset Button
   btnToday.addEventListener('click', () => {
     $('chip-today').click();
   });
 
-  // Search Autocomplete via Photon API (Komoot)
   let searchTimeout;
   searchInput.addEventListener('input', e => {
     clearTimeout(searchTimeout);
@@ -459,7 +407,6 @@ function initControls() {
     }, 250);
   });
 
-  // Close search results when clicking outside
   document.addEventListener('click', e => {
     if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) {
       searchResults.classList.remove('active');
@@ -476,7 +423,6 @@ function setActiveChip(id) {
   $(id)?.classList.add('active');
 }
 
-// URL HASH SYNCING
 function syncHash() {
   const pad = n => String(n).padStart(2, '0');
   const yyyy = state.date.getFullYear();
@@ -504,19 +450,7 @@ function parseHash() {
     state.date = new Date(match1[4] + 'T12:00:00');
     const [h, m] = match1[5].split(':').map(Number);
     state.currentMinute = h * 60 + m;
-    return;
-  }
-
-  const match2 = hash.match(/#\/(-?\d+\.\d+),(-?\d+\.\d+),(\d+)\/(\d{4}\.\d{2}\.\d{2})\/(\d{2}:\d{2})/);
-  if (match2) {
-    state.lat = parseFloat(match2[1]);
-    state.lng = parseFloat(match2[2]);
-    state.zoom = parseInt(match2[3], 10);
-    state.date = new Date(match2[4].replace(/\./g, '-') + 'T12:00:00');
-    const [h, m] = match2[5].split(':').map(Number);
-    state.currentMinute = h * 60 + m;
   }
 }
 
-// START APP WHEN DOM IS READY
 window.addEventListener('DOMContentLoaded', initMap);
