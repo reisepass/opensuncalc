@@ -1,10 +1,10 @@
-const CACHE_NAME = 'opensuncalc-v1';
+const CACHE_NAME = 'opensuncalc-v2';
 const ASSETS = [
   './',
   './index.html',
   './index.css',
   './app.js',
-  './basemaps.json',
+  './basemaps.json?v=2',
   './manifest.json',
   './core/sun.js'
 ];

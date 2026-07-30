@@ -69,7 +69,7 @@ function destinationPoint(lat, lng, bearing, distanceKm = 30) {
 // INITIALIZE BASEMAPS & LEAFLET MAP
 async function initMap() {
   try {
-    const res = await fetch('./basemaps.json');
+    const res = await fetch('./basemaps.json?v=2');
     const data = await res.json();
     state.basemaps = data.sources;
   } catch (err) {
@@ -207,11 +207,11 @@ function updateCalculations() {
     if (diffMins > 0) {
       const h = Math.floor(diffMins / 60);
       const m = diffMins % 60;
-      heroSub.textContent = `In ${h > 0 ? h + 'h ' : ''}${m}m • Sun altitude ${currentSun.altitude.toFixed(1)}°`;
+      heroSub.textContent = `In ${h > 0 ? h + 'h ' : ''}${m}m • Sun ${currentSun.altitude.toFixed(1)}°`;
     } else if (diffMins > -60) {
-      heroSub.textContent = `Sunset in progress / recent • Sun altitude ${currentSun.altitude.toFixed(1)}°`;
+      heroSub.textContent = `Sunset recent • Sun ${currentSun.altitude.toFixed(1)}°`;
     } else {
-      heroSub.textContent = `After sunset • Sun altitude ${currentSun.altitude.toFixed(1)}°`;
+      heroSub.textContent = `After sunset • Sun ${currentSun.altitude.toFixed(1)}°`;
     }
 
     const setBearing = Math.round(times.sunsetBearing || 0);
@@ -220,7 +220,7 @@ function updateCalculations() {
   } else {
     heroTitle.textContent = 'POLAR DAY / NIGHT';
     heroTime.textContent = times.polarState === 'alwaysUp' ? '24h Sun' : '24h Night';
-    heroSub.textContent = `Sun altitude ${currentSun.altitude.toFixed(1)}°`;
+    heroSub.textContent = `Sun ${currentSun.altitude.toFixed(1)}°`;
     heroBearing.textContent = `${Math.round(currentSun.bearing)}°`;
     heroDirection.textContent = bearingToCardinal(currentSun.bearing);
   }
@@ -496,8 +496,6 @@ function parseHash() {
   const hash = window.location.hash;
   if (!hash) return;
 
-  // Format 1: #/@lat,lng,zoom/YYYY-MM-DD/HH:mm
-  // Format 2: #/lat,lng,zoom/YYYY.MM.DD/HH:mm/1/3 (SunCalc compat)
   const match1 = hash.match(/#\/@(-?\d+\.\d+),(-?\d+\.\d+),(\d+)\/(\d{4}-\d{2}-\d{2})\/(\d{2}:\d{2})/);
   if (match1) {
     state.lat = parseFloat(match1[1]);
