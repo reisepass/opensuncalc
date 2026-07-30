@@ -75,10 +75,11 @@ async function initMap() {
   } catch (err) {
     console.warn('Could not load basemaps.json, using fallback', err);
     state.basemaps = [{
-      id: 'osm-standard',
-      name: 'OpenStreetMap',
-      url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-      attribution: '&copy; OpenStreetMap contributors',
+      id: 'carto-positron',
+      name: 'Carto Positron',
+      url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+      subdomains: 'abcd',
+      attribution: '&copy; CARTO &copy; OpenStreetMap contributors',
       maxZoom: 19
     }];
   }
@@ -153,10 +154,21 @@ function setBasemap(index) {
 
   if (tileLayer) map.removeLayer(tileLayer);
 
-  tileLayer = L.tileLayer(cfg.url, {
+  const options = {
     attribution: cfg.attribution,
-    maxZoom: cfg.maxZoom || 19
-  }).addTo(map);
+    maxZoom: cfg.maxZoom || 19,
+    r: ''
+  };
+
+  if (cfg.subdomains) {
+    options.subdomains = cfg.subdomains;
+  }
+
+  tileLayer = L.tileLayer(cfg.url, options).addTo(map);
+
+  tileLayer.on('tileerror', () => {
+    console.warn('Tile load error on source:', cfg.id);
+  });
 }
 
 // MAIN UPDATE & DRAWING LOGIC
