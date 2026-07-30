@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "default": "openfreemap",
+  "sources": [
+    {
+      "id": "openfreemap",
+      "name": "OpenFreeMap (Positron)",
+      "type": "raster-tile",
+      "url": "https://tiles.openfreemap.org/styles/positron/{z}/{x}/{y}.png",
+      "attribution": "&copy; <a href='https://openfreemap.org' target='_blank'>OpenFreeMap</a> &copy; <a href='https://www.openstreetmap.org/copyright' target='_blank'>OpenStreetMap</a>",
+      "maxZoom": 18
+    },
+    {
+      "id": "osm-standard",
+      "name": "OpenStreetMap Standard",
+      "type": "raster-tile",
+      "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      "attribution": "&copy; <a href='https://www.openstreetmap.org/copyright' target='_blank'>OpenStreetMap</a> contributors",
+      "maxZoom": 19
+    },
+    {
+      "id": "carto-dark",
+      "name": "Carto Dark Matter",
+      "type": "raster-tile",
+      "url": "https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
+      "attribution": "&copy; <a href='https://carto.com/' target='_blank'>CARTO</a> &copy; <a href='https://www.openstreetmap.org/copyright' target='_blank'>OpenStreetMap</a>",
+      "maxZoom": 19
+    },
+    {
+      "id": "carto-light",
+      "name": "Carto Positron",
+      "type": "raster-tile",
+      "url": "https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
+      "attribution": "&copy; <a href='https://carto.com/' target='_blank'>CARTO</a> &copy; <a href='https://www.openstreetmap.org/copyright' target='_blank'>OpenStreetMap</a>",
+      "maxZoom": 19
+    }
+  ]
+}

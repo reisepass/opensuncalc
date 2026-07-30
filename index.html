@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>openSunCalc - Sunset & Solar Direction Map</title>
+  <meta name="description" content="Fast, privacy-focused, keyless sunset and solar direction map for any location on Earth." />
+  <meta name="theme-color" content="#f97316" />
+  <link rel="manifest" href="./manifest.json" />
+  
+  <!-- Stylesheets -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="./index.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- MAP CONTAINER -->
+    <div id="map"></div>
+
+    <!-- TOP CONTROL BAR -->
+    <div class="top-bar">
+      <div class="search-box">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="search-input" placeholder="Search city or location..." autocomplete="off" />
+        <div id="search-results" class="search-results"></div>
+      </div>
+      <button id="btn-gps" class="btn-icon" title="Find my location (GPS)">📍</button>
+      <button id="btn-basemap" class="btn-icon" title="Change map style">🗺️</button>
+      <button id="btn-today" class="btn-icon" title="Reset to today & now">🕒</button>
+    </div>
+
+    <!-- MAP LEGEND -->
+    <div class="map-legend">
+      <div class="legend-item"><span class="legend-line sunset"></span> Sunset Ray</div>
+      <div class="legend-item"><span class="legend-line sunrise"></span> Sunrise Ray</div>
+      <div class="legend-item"><span class="legend-line current"></span> Sun Direction</div>
+      <div class="legend-item"><span class="legend-line solstice"></span> Solstice Range</div>
+    </div>
+
+    <!-- BOTTOM HERO SHEET / PANEL -->
+    <div class="bottom-sheet" id="bottom-sheet">
+      <div class="sheet-handle"></div>
+
+      <!-- HERO READOUT -->
+      <div class="hero-readout">
+        <div class="hero-main">
+          <div class="hero-label">
+            <span id="hero-icon">🌅</span> <span id="hero-title">SUNSET TODAY</span>
+          </div>
+          <div class="hero-time" id="hero-time">--:--</div>
+          <div class="hero-sub" id="hero-sub">Calculating...</div>
+        </div>
+
+        <div class="hero-bearing-badge">
+          <span class="bearing-val" id="hero-bearing">---°</span>
+          <span class="bearing-dir" id="hero-direction">LOOK ---</span>
+        </div>
+      </div>
+
+      <!-- TIME SCRUBBER -->
+      <div class="scrubber-container">
+        <div class="scrubber-time-bar">
+          <span id="scrubber-time-start">00:00</span>
+          <span id="scrubber-current-time" style="color: var(--sun-yellow); font-weight: bold;">12:00</span>
+          <span id="scrubber-time-end">23:59</span>
+        </div>
+        <div class="scrubber-track">
+          <input type="range" id="time-scrubber" class="scrubber-slider" min="0" max="1439" value="720" step="1" />
+        </div>
+      </div>
+
+      <!-- DATE SELECTOR STRIP -->
+      <div class="date-strip">
+        <button class="chip-btn active" id="chip-today">Today</button>
+        <button class="chip-btn" id="chip-tomorrow">Tomorrow</button>
+        <button class="chip-btn" id="chip-solstice-summer">Summer Solstice</button>
+        <button class="chip-btn" id="chip-solstice-winter">Winter Solstice</button>
+        <input type="date" id="date-picker" class="chip-btn" style="color-scheme: dark;" />
+      </div>
+
+      <!-- SOLAR METRICS GRID -->
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <span class="metric-label">Sunrise</span>
+          <span class="metric-value" id="val-sunrise">--:--</span>
+          <span class="metric-sub" id="val-sunrise-bearing">---°</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Solar Noon</span>
+          <span class="metric-value" id="val-noon">--:--</span>
+          <span class="metric-sub" id="val-noon-alt">Alt: --°</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Sunset</span>
+          <span class="metric-value" id="val-sunset">--:--</span>
+          <span class="metric-sub" id="val-sunset-bearing">---°</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Golden Hour</span>
+          <span class="metric-value" id="val-golden">--:--</span>
+          <span class="metric-sub">Start evening</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Day Length</span>
+          <span class="metric-value" id="val-daylight">--h --m</span>
+          <span class="metric-sub">Total daylight</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Shadow (1m)</span>
+          <span class="metric-value" id="val-shadow">-- m</span>
+          <span class="metric-sub" id="val-shadow-dir">Dir: ---°</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leaflet Library -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  
+  <!-- Main Application Script -->
+  <script type="module" src="./app.js"></script>
+
+  <!-- Service Worker Registration -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW reg error:', err));
+      });
+    }
+  </script>
+</body>
+</html>

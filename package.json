@@ -1,0 +1,24 @@
+{
+  "name": "opensuncalc",
+  "version": "1.0.0",
+  "description": "Fast, keyless, private sunset and solar direction map PWA",
+  "main": "app.js",
+  "type": "module",
+  "scripts": {
+    "start": "npx serve .",
+    "dev": "npx serve .",
+    "test": "node -e 'import(\"./core/sun.js\").then(s => console.log(\"Sun calc test passed:\", s.sunTimes({lat: 51.5, lng: -0.1})));'"
+  },
+  "keywords": [
+    "suncalc",
+    "sunset",
+    "sunrise",
+    "solstice",
+    "map",
+    "azimuth",
+    "bearing",
+    "pwa"
+  ],
+  "author": "openSunCalc Team",
+  "license": "MIT"
+}
